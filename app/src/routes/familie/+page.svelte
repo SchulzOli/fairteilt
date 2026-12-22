@@ -148,17 +148,12 @@
   {/each}
 </div>
 
-<div class="actions">
-  {#if session.isAdmin}
+{#if session.isAdmin}
+  <div class="actions">
     <button class="primary" onclick={() => { invite = null; error = null; panel = { kind: "invite" }; }}>Einladen</button>
-    <button onclick={() => { error = null; panel = { kind: "child" }; }}>Kinderprofil anlegen</button>
-  {/if}
-  {#if session.members.some((m) => m.has_pin && !isMe(m))}
-    <a class="btnlike" href="/profil">Profil wechseln (Tablet)</a>
-  {/if}
-  <a class="btnlike" href="/regeln">Regeln des Haushalts</a>
-  {#if session.isAdmin}<a class="btnlike" href="/wand">Wandanzeige starten</a>{/if}
-</div>
+    <button onclick={() => { error = null; panel = { kind: "child" }; }}>Kind anlegen</button>
+  </div>
+{/if}
 
 {#if panel}
   <section class="card stack panel" aria-live="polite">
@@ -219,6 +214,12 @@
   </section>
 {/if}
 
+<nav class="card links" aria-label="Haushalt">
+  <a href="/regeln">Regeln des Haushalts<Icon name="chevron" size={18} /></a>
+  {#if session.members.some((m) => m.has_pin && !isMe(m))}<a href="/profil">Profil wechseln (Tablet)<Icon name="chevron" size={18} /></a>{/if}
+  {#if session.isAdmin}<a href="/wand">Wandanzeige starten<Icon name="chevron" size={18} /></a>{/if}
+</nav>
+
 <h2 class="section-title">Auf diesem Gerät</h2>
 <div class="card stack">
   <div class="seg" role="radiogroup" aria-label="Darstellung">
@@ -230,11 +231,14 @@
   </div>
   <label class="toggle"><span class="row"><Icon name="speaker" size={20} /><b>Töne</b></span><input type="checkbox" bind:checked={settings.sound} /></label>
   <label class="toggle"><span class="row"><Icon name="bell" size={20} /><b>Vibration</b></span><input type="checkbox" bind:checked={settings.vibration} /></label>
-  <div class="row wrap">
-    <button onclick={() => feedback("done")}>Erledigt</button>
-    <button onclick={() => feedback("overtake")}>Krümel überholt</button>
-    <button onclick={() => feedback("goal")}>Familienziel</button>
-  </div>
+  <details>
+    <summary>Töne anhören</summary>
+    <div class="row wrap">
+      <button onclick={() => feedback("done")}>Erledigt</button>
+      <button onclick={() => feedback("overtake")}>Krümel überholt</button>
+      <button onclick={() => feedback("goal")}>Familienziel</button>
+    </div>
+  </details>
 </div>
 
 <h2 class="section-title">Konto</h2>
@@ -349,22 +353,39 @@
   }
 
   .actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: var(--space-2);
     margin-top: var(--space-3);
   }
 
-  .btnlike {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap);
+  .links {
+    margin-top: var(--space-3);
     padding: 0 var(--space-4);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+  }
+
+  .links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
     color: var(--fg);
     font-weight: 700;
     text-decoration: none;
+  }
+
+  .links a + a {
+    border-top: 1px solid var(--line);
+  }
+
+  summary {
+    min-height: var(--tap);
+    display: flex;
+    align-items: center;
+    color: var(--primary);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
   }
 
   .panel {

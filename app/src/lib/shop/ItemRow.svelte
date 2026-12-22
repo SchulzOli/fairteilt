@@ -1,12 +1,10 @@
 <script lang="ts">
-  // One item on a shopping list. "list": writing things down (who added it, urgent, section);
+  // One item on a shopping list. "list": writing things down (tap: section, urgent, who added it);
   // "cart": the shopping mode (big check, nothing else in the way).
-  import type { AnimalName } from "$lib/ui/Avatar.svelte";
   import type { Section, ShoppingItemDto } from "$lib/generated";
   import { session } from "$lib/session.svelte";
   import { SECTIONS, shopping } from "$lib/shopping.svelte";
   import { feedback } from "$lib/settings.svelte";
-  import Avatar from "$lib/ui/Avatar.svelte";
   import Icon from "$lib/ui/Icon.svelte";
 
   let { item, mode = "list", fresh = false }: { item: ShoppingItemDto; mode?: "list" | "cart"; fresh?: boolean } = $props();
@@ -45,9 +43,6 @@
   <span class="side">
     {#if fresh}<span class="tag new">neu</span>{/if}
     {#if item.urgent}<span class="tag urgent">dringend</span>{/if}
-    {#if mode === "list" && author}
-      <Avatar animal={author.animal as AnimalName} color={author.color} size={24} name={author.display_name} />
-    {/if}
   </span>
   {#if menu && mode === "list"}
     <div class="menu">
@@ -77,13 +72,14 @@
     align-items: center;
     gap: var(--space-2) var(--space-3);
     padding: var(--space-2) var(--space-3);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+  }
+
+  /* Rows of one card, set apart by a line. */
+  .item + :global(.item) {
+    border-top: 1px solid var(--line);
   }
 
   .item.fresh {
-    border: 2px solid var(--coin-bg);
     background: color-mix(in srgb, var(--coin-bg) 10%, var(--surface));
   }
 
@@ -145,20 +141,16 @@
   }
 
   .tag {
-    padding: 1px 8px;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 800;
+    font-size: 0.8rem;
+    font-weight: 700;
     white-space: nowrap;
   }
 
   .tag.urgent {
-    background: var(--over-soft);
     color: var(--over);
   }
 
   .tag.new {
-    background: var(--coin-soft);
     color: var(--coin);
   }
 

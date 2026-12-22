@@ -65,7 +65,7 @@
     {#if size === "m" && meta}<span class="meta">{meta}</span>{/if}
   </span>
   {#if size === "s" && meta}<span class="meta inline">{meta}</span>{/if}
-  {#if xp !== null && size === "m"}<span class="xp-chip">{xp}</span>{/if}
+  {#if xp !== null && size === "m"}<span class="xp-chip">{xp} XP</span>{/if}
   {#if member}
     <span class="who"><AvatarStack members={[member, ...others]} size={size === "s" ? 18 : 22} ring={state === "projected" ? "var(--bg)" : "var(--surface)"} /></span>
   {:else}
@@ -83,7 +83,7 @@
     min-height: 48px;
     padding: 6px 8px 6px 6px;
     border-radius: 14px;
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     background: var(--surface);
     color: var(--fg);
     text-align: left;
@@ -165,8 +165,7 @@
 
   .xp-chip {
     flex: none;
-    padding: 1px 6px;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
   }
 
   .who {
@@ -201,10 +200,6 @@
     font-weight: 700;
   }
 
-  .late {
-    border-color: color-mix(in srgb, var(--over) 45%, var(--line));
-  }
-
   .late .tile {
     background: var(--over-soft);
     color: var(--over);
@@ -213,10 +208,6 @@
   .late .meta {
     color: var(--over);
     font-weight: 700;
-  }
-
-  .done {
-    background: color-mix(in srgb, var(--fresh) 6%, var(--surface));
   }
 
   .done .tile {

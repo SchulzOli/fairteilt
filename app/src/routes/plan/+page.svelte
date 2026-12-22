@@ -80,7 +80,7 @@
     }
   }
 
-  // Rooms: condition of the most urgent task (like Tody), XP sum, tasks by urgency.
+  // Rooms: condition of the most urgent task (like Tody), tasks by urgency.
   const roomRows = $derived.by(() => {
     const now = taskStore.now;
     const groups = [...taskStore.rooms.map((r) => ({ id: r.id, name: r.name, icon: iconOf(r.icon, "sofa") }))];
@@ -94,8 +94,9 @@
       const worst = ts.reduce((m, t) => Math.max(m, conditionOf(t, now)), 0);
       const overdue = ts.filter((t) => conditionOf(t, now) >= 1).length;
       const dueSoon = ts.filter((t) => conditionOf(t, now) >= 0.75 && conditionOf(t, now) < 1).length;
-      const hint = !ts.length ? "noch keine Aufgaben" : overdue ? `${overdue} überfällig` : dueSoon ? `${dueSoon} bald fällig` : "alles im grünen Bereich";
-      return { ...r, tasks: ts, worst, xp: ts.reduce((s, t) => s + t.xp, 0), hint };
+      const count = `${ts.length} ${ts.length === 1 ? "Aufgabe" : "Aufgaben"}`;
+      const hint = !ts.length ? "noch keine Aufgaben" : overdue ? `${count} · ${overdue} überfällig` : dueSoon ? `${count} · ${dueSoon} bald fällig` : count;
+      return { ...r, tasks: ts, worst, hint };
     });
   });
 
@@ -162,10 +163,10 @@
           <span class="ic" aria-hidden="true"><Icon name={r.icon} size={22} /></span>
           <span class="name">
             <strong class="rname">{r.name}</strong>
-            <span class="muted small">{r.tasks.length} {r.tasks.length === 1 ? "Aufgabe" : "Aufgaben"} · {r.hint}</span>
+            <span class="muted small">{r.hint}</span>
           </span>
-          <span class="xp-chip">{r.xp} XP</span>
-          <span class="cond"><ConditionBar value={r.worst} /></span>
+          <span class="arrow" class:down={openRoom === r.id} aria-hidden="true"><Icon name="chevron" size={18} /></span>
+          {#if r.tasks.length}<span class="cond"><ConditionBar value={r.worst} tag={false} /></span>{/if}
         </button>
         {#if openRoom === r.id}
           <div class="stack inner">
@@ -196,9 +197,10 @@
           <span class="ic" aria-hidden="true"><Icon name={iconOf(t.icon, "star")} size={20} /></span>
           <span class="name">
             <strong>{t.title}</strong>
-            <span class="muted small">ruht · {t.points.default} XP, wenn es wieder nötig ist</span>
+            <span class="muted small">ruht · {t.points.default} XP</span>
           </span>
-          <button class="primary" disabled={calling === t.id} onclick={() => call(t)}>Ist wieder nötig</button>
+          {#if planner}<button class="pencil" aria-label="Bearbeiten: {t.title}" onclick={() => (editing = t)}><Icon name="edit" size={18} /></button>{/if}
+          <button class="primary" disabled={calling === t.id} onclick={() => call(t)}>Wieder nötig</button>
         </div>
       {/each}
     </div>
@@ -223,10 +225,9 @@
       <button class="add-room-btn" onclick={() => (adding = true)}><Icon name="plus" size={18} />Raum hinzufügen</button>
     {/if}
   {/if}
-  <p class="muted small hint">
-    Der Balken eines Raums zeigt seine dringendste Aufgabe. Wer früher erledigt, setzt den Balken zurück.
-    {#if planner}Stift = Einrichtung ändern. Aufgaben in einen anderen Raum ziehen (am Handy kurz drücken).{/if}
-  </p>
+  {#if planner && openRoom !== null}
+    <p class="muted small hint">Aufgaben lassen sich in einen anderen Raum ziehen (am Handy kurz drücken).</p>
+  {/if}
 {:else if view === "calendar"}
   <Calendar />
 {:else if view === "board"}
@@ -273,10 +274,23 @@
 
   .resting {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr auto auto;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
     padding: var(--space-3);
+  }
+
+  .resting .primary {
+    grid-column: -2;
+  }
+
+  .pencil {
+    width: var(--tap);
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--muted);
   }
 
   .resting .ic {
@@ -309,6 +323,17 @@
     border-radius: 0;
     color: inherit;
     text-align: left;
+    font-weight: 400;
+  }
+
+  .arrow {
+    display: grid;
+    color: var(--muted);
+    transition: transform 0.2s;
+  }
+
+  .arrow.down {
+    transform: rotate(90deg);
   }
 
   .name {
@@ -365,8 +390,7 @@
     justify-content: center;
     gap: 6px;
     background: transparent;
-    border: 1px dashed var(--line);
-    color: var(--muted);
+    color: var(--primary);
   }
 
   .add-room-btn {
@@ -420,14 +444,4 @@
   .cond {
     grid-column: 2 / -1;
   }
-
-
-
-
-
-
-
-
-
-
 </style>

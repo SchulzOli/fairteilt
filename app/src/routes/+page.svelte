@@ -19,11 +19,32 @@
   );
   const toReview = $derived(planner ? byUrgency.filter((t) => t.status === "submitted" && t.completed_by !== me) : []);
   const rest = $derived(byUrgency.filter((t) => !toReview.includes(t)));
-  // Mine: I have it or joined it. Others': shown faded at the end, "+" still lets me join.
+  // Mine: I have it or joined it. Others': folded away at the end, "+" still lets me join.
   const mine = $derived(rest.filter((t) => isOn(t, me)));
   const open = $derived(rest.filter((t) => !t.assignee_id));
   const others = $derived(rest.filter((t) => t.assignee_id && !isOn(t, me)));
+  const othersLate = $derived(others.filter((t) => conditionOf(t, taskStore.now) >= 1).length);
   const streak = $derived(taskStore.myAccount?.streak ?? { days: 0, today: false });
+
+  const OTHERS_KEY = "fairteilt.showOthers";
+  let showOthers = $state(readOthers());
+
+  function readOthers(): boolean {
+    try {
+      return localStorage.getItem(OTHERS_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function toggleOthers() {
+    showOthers = !showOthers;
+    try {
+      localStorage.setItem(OTHERS_KEY, showOthers ? "1" : "0");
+    } catch {
+      /* not remembered */
+    }
+  }
 
   let goalSheet = $state(false);
   const goal = $derived(taskStore.period?.goal);
@@ -57,8 +78,8 @@
     {#if taskStore.unread}<span class="badge">{taskStore.unread > 9 ? "9+" : taskStore.unread}</span>{/if}
   </a>
   <span class="streak" class:cold={!streak.today}
-    title={streak.today ? "Serie: Tage mit mindestens einer erledigten Aufgabe" : "Heute noch eine Aufgabe, dann geht die Serie weiter"}>
-    <Icon name="flame" size={16} />{streak.days} {streak.days === 1 ? "Tag" : "Tage"}
+    aria-label="Serie: {streak.days} {streak.days === 1 ? 'Tag' : 'Tage'}" role="img" title={streak.today ? "Serie: Tage mit mindestens einer erledigten Aufgabe" : "Heute noch eine Aufgabe, dann geht die Serie weiter"}>
+    <Icon name="flame" size={18} />{streak.days}
   </span>
 </header>
 
@@ -113,24 +134,30 @@
   <h2 class="section-title">Für dich</h2>
   <div class="stack">
     {#each mine as task (task.id)}
-      <TaskCard {task} />
+      <TaskCard {task} own />
     {:else}
       <p class="muted">Alles erledigt. Danke dir!</p>
     {/each}
   </div>
 
   {#if open.length}
-    <h2 class="section-title">Offen · wer hilft?</h2>
+    <h2 class="section-title">Offen</h2>
     <div class="stack">
       {#each open as task (task.id)}<TaskCard {task} />{/each}
     </div>
   {/if}
 
   {#if others.length}
-    <h2 class="section-title">Bei den anderen · mitmachen mit +</h2>
-    <div class="stack">
-      {#each others as task (task.id)}<TaskCard {task} />{/each}
-    </div>
+    <h2 class="section-title">
+      <button class="fold" aria-expanded={showOthers} onclick={toggleOthers}>
+        Bei den anderen ({others.length}){#if othersLate}<span class="late">{othersLate} überfällig</span>{/if}<span class="arrow" class:down={showOthers}><Icon name="chevron" size={16} /></span>
+      </button>
+    </h2>
+    {#if showOthers}
+      <div class="stack">
+        {#each others as task (task.id)}<TaskCard {task} />{/each}
+      </div>
+    {/if}
   {/if}
 {/if}
 
@@ -167,32 +194,25 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--over-soft);
     color: var(--over);
     font-weight: 700;
-    font-size: 0.85rem;
     white-space: nowrap;
   }
 
   .bell {
     position: relative;
     margin-left: auto;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
+    width: var(--tap);
+    height: var(--tap);
     display: grid;
     place-items: center;
     color: var(--fg);
-    background: var(--surface);
-    border: 1px solid var(--line);
   }
 
   .badge {
     position: absolute;
-    top: -4px;
-    right: -4px;
+    top: 1px;
+    right: 1px;
     min-width: 18px;
     height: 18px;
     padding: 0 4px;
@@ -206,7 +226,6 @@
   }
 
   .streak.cold {
-    background: var(--surface-2);
     color: var(--muted);
   }
 
@@ -278,13 +297,11 @@
     background: var(--coin-soft);
     color: var(--coin);
     border: 2px solid var(--surface);
-    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--coin-bg) 70%, transparent);
   }
 
   .race.won .goal {
     background: var(--coin-bg);
     color: #5b3a05;
-    box-shadow: none;
   }
 
   .reward {
@@ -298,9 +315,6 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: var(--primary-soft);
     color: var(--primary);
     font-weight: 700;
     font-size: 0.82rem;
@@ -315,6 +329,30 @@
   .result {
     color: var(--fg);
     font-weight: 700;
+  }
+
+  .fold {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  .late {
+    margin-left: 4px;
+    color: var(--over);
+    font-size: 0.85rem;
+  }
+
+  .arrow {
+    display: grid;
+    transition: transform 0.2s;
+  }
+
+  .arrow.down {
+    transform: rotate(90deg);
   }
 
   .sub {

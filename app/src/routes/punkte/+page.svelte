@@ -31,6 +31,9 @@
   const familyPct = $derived(goal ? Math.min(100, (goal.family_xp / Math.max(1, goal.target)) * 100) : 0);
   const krumelPct = $derived(goal ? Math.min(100, (goal.krumel_xp / Math.max(1, goal.target)) * 100) : 0);
   const PAGE = 20;
+  /** The history starts with the latest few; the rest on demand. */
+  const SHORT = 5;
+  let allHistory = $state(false);
   /** Only what moved XP (older Guthaben entries are not shown any more). */
   const shown = $derived(history.filter((e) => e.contribution_delta !== 0));
 
@@ -96,22 +99,15 @@
 <h1 class="page-title">Punkte</h1>
 
 <section class="card account" aria-label="Deine XP">
-  <div class="big">
-    <span class="xp-badge" aria-hidden="true">XP</span>
-    <div>
-      <div class="num">{account?.xp_month ?? 0} <small>XP</small></div>
-      <div class="muted small">diesen Monat</div>
-    </div>
-  </div>
+  <div class="num">{account?.xp_month ?? 0} <small>XP diesen Monat</small></div>
   <div class="stats">
     <div><b class="flame" class:cold={!account?.streak.today}><Icon name="flame" size={16} />{account?.streak.days ?? 0}</b><span class="muted small">{account?.streak.days === 1 ? "Tag" : "Tage"} Serie</span></div>
-    <div><b>{account?.xp_total ?? 0}</b><span class="muted small">XP insgesamt</span></div>
-    <div><b>{account?.bonus_left ?? 0}</b><span class="muted small">XP zum Verschenken</span></div>
+    <div><b>{account?.xp_total ?? 0}</b><span class="muted small">insgesamt</span></div>
+    <div><b>{account?.bonus_left ?? 0}</b><span class="muted small">zu verschenken</span></div>
   </div>
   {#if account && account.waiting > 0}
     <p class="muted small">{account.waiting} {account.waiting === 1 ? "Aufgabe wartet" : "Aufgaben warten"} noch auf Bestätigung.</p>
   {/if}
-  <p class="muted small">XP zum Verschenken setzt du als Bonus auf Aufgaben anderer: Wer sie erledigt, bekommt sie obendrauf.</p>
   {#if sent}<p class="ok" role="status">{sent}</p>{/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 </section>
@@ -120,12 +116,11 @@
 {#if goal}
   <section class="card goal" aria-label="Monatsziel der Familie">
     <div class="goal-head">
-      <span class="goal-ic" aria-hidden="true"><Icon name="flag" size={20} /></span>
       <div class="goal-text">
         <b>{goal.target} XP gemeinsam</b>
         <span class="muted small">Belohnung: {goal.reward}</span>
       </div>
-      {#if session.isAdmin}<button class="edit-goal" onclick={() => (goalSheet = true)}><Icon name="edit" size={16} />Ändern</button>{/if}
+      {#if session.isAdmin}<button class="edit-goal" aria-label="Monatsziel ändern" onclick={() => (goalSheet = true)}><Icon name="edit" size={18} /></button>{/if}
     </div>
     <div class="race" aria-hidden="true">
       <div class="lane"><span class="who">Wir</span><span class="track"><i class="fam" style="width: {familyPct}%"></i></span><b>{goal.family_xp}</b></div>
@@ -162,7 +157,7 @@
   <p class="muted">Noch keine XP. Erledige eine Aufgabe, dann taucht sie hier auf.</p>
 {:else}
   <ul class="card history">
-    {#each shown as e (e.id)}
+    {#each allHistory ? shown : shown.slice(0, SHORT) as e (e.id)}
       <li>
         <div class="what">
           <span>{describe(e)}</span>
@@ -189,7 +184,8 @@
       </li>
     {/each}
   </ul>
-  {#if more}<button class="more" onclick={() => loadHistory(true)}>Ältere laden</button>{/if}
+  {#if !allHistory && shown.length > SHORT}<button class="more" onclick={() => (allHistory = true)}>Mehr anzeigen</button>
+  {:else if more}<button class="more" onclick={() => loadHistory(true)}>Ältere laden</button>{/if}
 {/if}
 
 <h2 class="section-title">Familie</h2>
@@ -219,25 +215,6 @@
     margin-top: var(--space-3);
   }
 
-  .big {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .xp-badge {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: var(--xp-soft);
-    color: var(--xp);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 1.1rem;
-  }
-
   .num {
     font-family: var(--font-display);
     font-size: 2.2rem;
@@ -247,22 +224,19 @@
 
   .num small {
     font-size: 1rem;
-    color: var(--xp);
+    font-family: var(--font-body);
+    color: var(--muted);
   }
 
   .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-2);
-    text-align: center;
   }
 
   .stats > div {
     display: flex;
     flex-direction: column;
-    padding: var(--space-2);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
   }
 
   .stats b {
@@ -273,7 +247,6 @@
   .flame {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: 3px;
     color: var(--over);
   }
@@ -295,17 +268,6 @@
     gap: var(--space-3);
   }
 
-  .goal-ic {
-    width: 40px;
-    height: 40px;
-    border-radius: 13px;
-    background: var(--primary-soft);
-    color: var(--primary);
-    display: grid;
-    place-items: center;
-    flex: none;
-  }
-
   .goal-text {
     flex: 1;
     display: flex;
@@ -318,14 +280,12 @@
   }
 
   .edit-goal {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 38px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 0.85rem;
+    width: var(--tap);
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--muted);
   }
 
   .race {
@@ -354,7 +314,7 @@
   }
 
   .track {
-    height: 10px;
+    height: 6px;
     border-radius: 999px;
     background: var(--surface-2);
     overflow: hidden;
@@ -367,7 +327,7 @@
   }
 
   .track .fam {
-    background: var(--primary);
+    background: var(--xp);
   }
 
   .track .krumel {
@@ -465,6 +425,8 @@
   .more {
     width: 100%;
     margin-top: var(--space-2);
+    background: transparent;
+    color: var(--primary);
   }
 
   .family {
