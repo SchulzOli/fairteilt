@@ -36,10 +36,11 @@
 
   let {
     onclose,
+    ondeleted,
     preset,
     roomId,
     template,
-  }: { onclose: () => void; preset?: TaskPreset; roomId?: string; /** Edit this setup instead of creating one. */ template?: TemplateDto } = $props();
+  }: { onclose: () => void; /** After deleting, instead of onclose. */ ondeleted?: () => void; preset?: TaskPreset; roomId?: string; /** Edit this setup instead of creating one. */ template?: TemplateDto } = $props();
 
   type Rhythm = "once" | "interval" | "weekly" | "on_call";
   type Who = "open" | "fixed" | "rotation" | "least_loaded";
@@ -113,7 +114,7 @@
       await session.request("DELETE", `/templates/${t0.id}`);
       taskStore.scheduleReload();
       feedback("step");
-      onclose();
+      (ondeleted ?? onclose)();
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -132,7 +133,7 @@
         title: title.trim(),
         room_id: room,
         icon,
-        kind: null,
+        kind: t0?.kind ?? null,
         points: { min: Math.max(1, Math.round(xp / 2)), default: xp, max: Math.min(100, Math.round(xp * 1.5)) },
         schedule: schedule(),
         assignment: assignment(),

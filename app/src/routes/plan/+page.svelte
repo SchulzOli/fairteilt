@@ -197,9 +197,10 @@
           <span class="ic" aria-hidden="true"><Icon name={iconOf(t.icon, "star")} size={20} /></span>
           <span class="name">
             <strong>{t.title}</strong>
-            <span class="muted small">ruht · {t.points.default} XP, wenn es wieder nötig ist</span>
+            <span class="muted small">ruht · {t.points.default} XP</span>
           </span>
-          <button class="primary" disabled={calling === t.id} onclick={() => call(t)}>Ist wieder nötig</button>
+          {#if planner}<button class="pencil" aria-label="Bearbeiten: {t.title}" onclick={() => (editing = t)}><Icon name="edit" size={18} /></button>{/if}
+          <button class="primary" disabled={calling === t.id} onclick={() => call(t)}>Wieder nötig</button>
         </div>
       {/each}
     </div>
@@ -273,10 +274,23 @@
 
   .resting {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr auto auto;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
     padding: var(--space-3);
+  }
+
+  .resting .primary {
+    grid-column: -2;
+  }
+
+  .pencil {
+    width: var(--tap);
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--muted);
   }
 
   .resting .ic {

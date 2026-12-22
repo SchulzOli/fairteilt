@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { TaskDto, TaskStepDto } from "$lib/generated";
+  import type { TaskDto, TaskStepDto, TemplateDto } from "$lib/generated";
   import { session } from "$lib/session.svelte";
   import { feedback } from "$lib/settings.svelte";
   import { conditionOf, iconOf, isOn, isQueued, memberName, peopleOn, stepsDone, taskStore } from "$lib/tasks.svelte";
@@ -11,10 +12,13 @@
   import ReviewSheet from "$lib/ReviewSheet.svelte";
   import { bySection, shopping } from "$lib/shopping.svelte";
   import ItemRow from "$lib/shop/ItemRow.svelte";
+  import TaskSheet from "$lib/TaskSheet.svelte";
   import PlanSheet from "$lib/plan/PlanSheet.svelte";
 
   const id = $derived(page.params.id ?? "");
   let planning = $state(false);
+  /** The setup being edited (adults). */
+  let editing = $state<TemplateDto | null>(null);
   const whenFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   /** The task as last answered by the server for this page (also after it is completed). */
@@ -131,6 +135,19 @@
       }
     });
 
+  async function edit() {
+    const hid = session.membership?.household_id;
+    if (!hid || !task?.template_id) return;
+    error = "";
+    try {
+      const all = await session.request<TemplateDto[]>("GET", `/households/${hid}/templates`);
+      editing = all.find((t) => t.id === task?.template_id) ?? null;
+      if (!editing) error = "Diese Aufgabe lässt sich nicht mehr bearbeiten.";
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   // Confetti for the whole task: more pieces than on a card, still inside the panel.
   const COLORS = ["var(--coin-bg)", "#d63384", "var(--xp)", "var(--primary)", "#e8660f", "var(--fresh)", "#2563eb", "var(--over)"];
   const pieces = Array.from({ length: 48 }, (_, i) => ({
@@ -151,7 +168,12 @@
   }
 </script>
 
-<a class="back" href="/"><Icon name="back" size={18} />Heute</a>
+<div class="row between topline">
+  <a class="back" href="/"><Icon name="back" size={18} />Heute</a>
+  {#if task?.template_id && !finished && session.membership?.role !== "child"}
+    <button class="edit" onclick={edit}><Icon name="edit" size={16} />Bearbeiten</button>
+  {/if}
+</div>
 
 {#if !task}
   <p class="muted">{error || "Lädt …"}</p>
@@ -352,6 +374,10 @@
   <ReviewSheet {task} onclose={() => (reviewing = false)} />
 {/if}
 
+{#if editing}
+  <TaskSheet template={editing} onclose={() => (editing = null)} ondeleted={() => goto("/")} />
+{/if}
+
 {#if planning && task}
   <PlanSheet {task} onclose={() => (planning = false)} />
 {/if}
@@ -443,11 +469,24 @@
     font-weight: 700;
   }
 
+  .topline {
+    min-height: var(--tap);
+    margin: -10px 0 var(--space-1);
+  }
+
+  .edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    background: transparent;
+    color: var(--primary);
+  }
+
   .back {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    margin-bottom: var(--space-3);
     color: var(--muted);
     font-weight: 700;
     text-decoration: none;

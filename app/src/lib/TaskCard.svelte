@@ -109,7 +109,7 @@
     </button>
   {/if}
   {#if onedit}
-    <button class="edit" aria-label="Einrichtung bearbeiten: {task.title}" onclick={onedit}><Icon name="edit" size={16} /></button>
+    <button class="edit" aria-label="Einrichtung bearbeiten: {task.title}" onclick={onedit}><Icon name="edit" size={18} /></button>
   {/if}
   <div class="cond"><ConditionBar value={condition} none={!task.due_at} tag={false} /></div>
 
@@ -282,8 +282,8 @@
     grid-row: 2;
     grid-column: 4;
     justify-self: center;
-    width: 30px;
-    min-height: 26px;
+    width: var(--tap);
+    margin: -8px 0;
     padding: 0;
     border-radius: 50%;
     display: grid;

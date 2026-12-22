@@ -157,25 +157,31 @@
   <div class="cols">
     {#each columns as c (c.key)}
       {@const s = c.member ? streakOf(c.member.membership_id) : undefined}
-      <section class="col" style="--mc: {c.member?.color ?? 'var(--muted)'}">
+      <section class="col">
         <h2>
-          {#if c.member}<Avatar animal={c.member.animal as AnimalName} color={c.member.color} size={40} />{/if}
+          {#if c.member}<Avatar animal={c.member.animal as AnimalName} color={c.member.color} size={40} />{:else}<span class="head-ic"><Icon name="star" size={20} /></span>{/if}
           <span>{c.member?.display_name ?? "Offen"}</span>
           {#if s && s.days > 0}<span class="streak" class:cold={!s.today}><Icon name="flame" size={14} />{s.days}</span>{/if}
         </h2>
         <div class="tasks">
           {#each c.tasks as t (t.id)}
             <button class="task" class:waiting={t.status === "submitted"} class:running={t.status === "in_progress"} onclick={() => start(t, c.member)}>
-              <span class="ic"><Icon name={iconOf(t.icon)} size={22} /></span>
+              <span class="ic"><Icon name={iconOf(t.icon)} size={20} /></span>
               <span class="tt">
                 <b>{t.title}</b>
-                <span class="small">
-                  {t.status === "submitted" ? "wartet aufs OK" : t.status === "in_progress" ? "kauft ein" : `${t.xp} XP`}{#if t.steps.length} · {stepsDone(t)}/{t.steps.length}{/if}
-                  {#if withOf(t, c.member).length}<span class="with">· mit <AvatarStack members={withOf(t, c.member)} size={20} /></span>{/if}
+                <span class="small meta">
+                  {#if t.status === "submitted"}<span>wartet aufs OK</span>
+                  {:else if t.status === "in_progress"}<span>kauft ein</span>
+                  {:else}
+                    {#if t.due_at && conditionOf(t, now) >= 1}<span class="late">Überfällig</span>{/if}
+                    <span>{t.xp} XP</span>
+                  {/if}
+                  {#if t.steps.length}<span>{stepsDone(t)}/{t.steps.length}</span>{/if}
+                  {#if withOf(t, c.member).length}<span class="with">mit <AvatarStack members={withOf(t, c.member)} size={20} /></span>{/if}
                 </span>
               </span>
               {#if cheer?.id === t.id}<span class="cheer">{cheer.text}</span>{/if}
-              <span class="bar"><ConditionBar value={conditionOf(t, now)} /></span>
+              <span class="bar"><ConditionBar value={conditionOf(t, now)} none={!t.due_at} tag={false} /></span>
             </button>
           {:else}
             <p class="done-all">Alles erledigt</p>
@@ -184,18 +190,18 @@
       </section>
     {/each}
     {#if list}
-      <section class="col shop" style="--mc: var(--primary)">
-        <h2><span class="shop-ic"><Icon name="cart" size={22} /></span><span>{list.name}</span></h2>
-        <p class="small muted">
+      <section class="col">
+        <h2><span class="head-ic"><Icon name="cart" size={22} /></span><span>{list.name}</span></h2>
+        <p class="small muted shopper">
           {#if listTask?.assignee_id}{session.members.find((m) => m.membership_id === listTask.assignee_id)?.display_name ?? "Jemand"} kauft ein{:else if listTask}Wer geht einkaufen?{:else}Nichts zu kaufen{/if}
         </p>
         <ul class="shop-items">
           {#each toBuy.slice(0, 12) as i (i.id)}
-            <li class:urgent={i.urgent}>{i.name}{#if i.note}<span class="small muted"> · {i.note}</span>{/if}</li>
+            <li>{i.name}{#if i.note}<span class="small muted"> · {i.note}</span>{/if}{#if i.urgent}<span class="small late">dringend</span>{/if}</li>
           {/each}
           {#if toBuy.length > 12}<li class="small muted">und {toBuy.length - 12} weitere</li>{/if}
         </ul>
-        <button class="primary write" onclick={() => ((writing = { who: null, text: "" }), (added = []))}><Icon name="plus" size={20} />Aufschreiben</button>
+        <button class="write" onclick={() => ((writing = { who: null, text: "" }), (added = []))}><Icon name="plus" size={20} />Aufschreiben</button>
       </section>
     {/if}
   </div>
@@ -310,15 +316,10 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--line);
   }
 
-  .goal.won {
-    border-color: var(--coin);
-    background: color-mix(in srgb, var(--coin-soft) 50%, var(--surface));
+  .goal.won b {
+    color: var(--coin);
   }
 
   .buddy {
@@ -344,7 +345,7 @@
 
   .track {
     position: relative;
-    height: 10px;
+    height: 6px;
     border-radius: 6px;
     background: var(--surface-2);
   }
@@ -360,7 +361,7 @@
     position: absolute;
     top: -4px;
     width: 4px;
-    height: 18px;
+    height: 14px;
     border-radius: 2px;
     background: var(--krumel);
   }
@@ -372,8 +373,6 @@
     display: grid;
     place-items: center;
     color: var(--muted);
-    background: var(--surface);
-    border: 1px solid var(--line);
   }
 
   .cols {
@@ -381,8 +380,8 @@
     min-height: 0;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(220px, 1fr);
-    gap: var(--space-3);
+    grid-auto-columns: minmax(188px, 1fr);
+    gap: var(--space-4);
     overflow-x: auto;
   }
 
@@ -391,10 +390,6 @@
     flex-direction: column;
     gap: var(--space-2);
     min-height: 0;
-    padding: var(--space-3);
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--mc) 7%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--mc) 30%, var(--line));
   }
 
   .col h2 {
@@ -409,15 +404,11 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--over-soft);
     color: var(--over);
     font-size: 0.85rem;
   }
 
   .streak.cold {
-    background: var(--surface-2);
     color: var(--muted);
   }
 
@@ -431,13 +422,13 @@
   .task {
     position: relative;
     display: grid;
-    grid-template-columns: 44px 1fr;
+    grid-template-columns: 36px 1fr;
     gap: 6px var(--space-3);
     align-items: center;
     min-height: 72px;
     padding: var(--space-3);
     border-radius: 16px;
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     background: var(--surface);
     color: var(--fg);
     text-align: left;
@@ -461,9 +452,9 @@
   }
 
   .ic {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
     display: grid;
     place-items: center;
     background: var(--surface-2);
@@ -476,6 +467,23 @@
 
   .tt b {
     font-size: 1.05rem;
+    line-height: 1.25;
+  }
+
+  .meta {
+    color: var(--muted);
+  }
+
+  .meta > span:not(:last-child)::after {
+    content: "·";
+    margin: 0 1px 0 5px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .late {
+    color: var(--over);
+    font-weight: 700;
   }
 
   .bar {
@@ -498,14 +506,15 @@
     from { transform: scale(0.9); opacity: 0; }
   }
 
-  .shop-ic {
+  .head-ic {
+    flex: none;
     width: 40px;
     height: 40px;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--primary-soft);
-    color: var(--primary);
+    background: var(--surface-2);
+    color: var(--muted);
   }
 
   .shop-items {
@@ -513,18 +522,26 @@
     min-height: 0;
     overflow-y: auto;
     margin: 0;
-    padding: 0 0 0 var(--space-4);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    padding: 0;
+    list-style: none;
     font-weight: 700;
   }
 
-  .shop-items li.urgent::marker {
-    color: var(--over);
+  .shop-items li {
+    padding: 7px 0;
+  }
+
+  .shop-items .late {
+    margin-left: 8px;
+  }
+
+  .shopper {
+    margin: 0;
   }
 
   .write {
+    background: var(--primary-soft);
+    color: var(--primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -547,9 +564,9 @@
   }
 
   .done-all {
+    margin: 0;
     color: var(--muted);
-    text-align: center;
-    padding: var(--space-4) 0;
+    padding: var(--space-2) 0;
   }
 
   .toast {
