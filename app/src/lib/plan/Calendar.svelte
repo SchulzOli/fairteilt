@@ -24,6 +24,8 @@
   let picked = $state<string | null>(null);
   let busy = $state<string | null>(null);
   let error = $state("");
+  /** The day whose finished tasks are unfolded. */
+  let doneOpen = $state<number | null>(null);
 
   function readMode(): Mode {
     try {
@@ -121,7 +123,7 @@
     const at = e.scheduled_start && withTime ? time.format(new Date(e.scheduled_start)) : "";
     const s = stateOf(e);
     const word =
-      s === "projected" ? "kommt" : s === "done" ? "erledigt" : s === "late" ? "überfällig" : s === "running" ? "kauft ein" : s === "submitted" ? "wartet aufs OK" : e.scheduled_start ? "" : "fällig";
+      s === "projected" ? "kommt" : s === "done" ? "" : s === "late" ? "überfällig" : s === "running" ? "kauft ein" : s === "submitted" ? "wartet aufs OK" : e.scheduled_start ? "" : "fällig";
     return [at, word].filter(Boolean).join(" · ");
   }
 
@@ -207,7 +209,7 @@
 </script>
 
 <div class="cal" class:picking={picked !== null}>
-  <div class="seg" role="tablist" aria-label="Zeitraum">
+  <div class="modes" role="tablist" aria-label="Zeitraum">
     {#each [["day", "Tag"], ["week", "Woche"], ["month", "Monat"], ["agenda", "Agenda"]] as [m, label] (m)}
       <button role="tab" aria-selected={mode === m} class:sel={mode === m} onclick={() => setMode(m as Mode)}>{label}</button>
     {/each}
@@ -220,7 +222,7 @@
     <h2 class="title">{title}</h2>
     {#if mode !== "agenda"}
       <button class="round" aria-label="Weiter" onclick={() => step(1)}><Icon name="chevron" size={18} /></button>
-      <button class="today-btn" disabled={isNow} onclick={() => (anchor = today)}>Heute</button>
+      {#if !isNow}<button class="today-btn" onclick={() => (anchor = today)}>Heute</button>{/if}
     {/if}
   </div>
 
@@ -258,13 +260,25 @@
       icon={iconOf(e.icon)}
       member={memberOf(e.assignee_id) ?? undefined}
       others={othersOf(e.assignee_id, e.helpers)}
-      xp={e.xp}
+      xp={stateOf(e) === "done" ? null : e.xp}
       state={stateOf(e)}
       meta={metaOf(e, withTime)}
       drag={dragOf(e.task_id, movable(e) && busy !== e.task_id)}
       onopen={e.task_id ? () => goto(`/aufgabe/${e.task_id}`) : undefined}
       label={e.projected ? `${e.title}, kommende Runde` : e.title}
     />
+  {/snippet}
+
+  <!-- What is done folds into one line, so the open tasks of the day stand out. -->
+  {#snippet entriesOf(list: CalendarEntry[], day: number)}
+    {@const done = list.filter((e) => stateOf(e) === "done")}
+    {#each list.filter((e) => stateOf(e) !== "done") as e (keyOf(e))}{@render node(e, true)}{/each}
+    {#if done.length}
+      <button class="done-line" aria-expanded={doneOpen === day} onclick={() => (picked ? tapTarget(`d:${day}`) : (doneOpen = doneOpen === day ? null : day))}>
+        <Icon name="check" size={16} />{done.length} erledigt
+      </button>
+      {#if doneOpen === day}{#each done as e (keyOf(e))}{@render node(e, true)}{/each}{/if}
+    {/if}
   {/snippet}
 
   {#if mode === "day"}
@@ -298,7 +312,8 @@
             <span class="num">{new Date(day).getDate()}</span>
           </button>
           <div class="items" role="presentation" onclick={(ev) => ev.target === ev.currentTarget && tapTarget(`d:${day}`)}>
-            {#each list as e (keyOf(e))}{@render node(e, true)}{:else}<span class="free">{picked ? "hier einplanen" : "frei"}</span>{/each}
+            {@render entriesOf(list, day)}
+            {#if !list.length}<span class="free" class:target={picked}>{picked ? "hier einplanen" : "frei"}</span>{/if}
           </div>
         </section>
       {/each}
@@ -336,7 +351,7 @@
               <span class="aname">{sameDay(day, today) ? "Heute" : sameDay(day, addDays(today, 1)) ? "Morgen" : weekdayLong.format(new Date(day))}</span>
               <span class="muted">{dayMonth.format(new Date(day))}</span>
             </h3>
-            <div class="items">{#each list as e (keyOf(e))}{@render node(e, true)}{/each}</div>
+            <div class="items">{@render entriesOf(list, day)}</div>
           </section>
         {/if}
       {:else}
@@ -345,12 +360,14 @@
     </div>
   {/if}
 
-  <div class="legend" aria-label="Legende">
-    <span><i class="lg projected"></i>kommt noch</span>
-    <span><i class="lg late"></i>überfällig</span>
-    <span><i class="lg done"></i>erledigt</span>
-    <span class="muted">Farbe = wer dran ist</span>
-  </div>
+  {#if mode === "month"}
+    <div class="legend" aria-label="Legende">
+      <span><i class="lg projected"></i>kommt noch</span>
+      <span><i class="lg late"></i>überfällig</span>
+      <span><i class="lg done"></i>erledigt</span>
+      <span class="muted">Farbe = wer dran ist</span>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -360,8 +377,22 @@
     gap: var(--space-3);
   }
 
-  .seg button {
-    font-size: 0.85rem;
+  /* Second level under the plan tabs: plain words, so the two rows do not compete. */
+  .modes {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-1);
+  }
+
+  .modes button {
+    padding: 0 var(--space-3);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .modes button.sel {
+    color: var(--primary);
   }
 
   /* ---- header ---- */
@@ -390,6 +421,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
+    background: transparent;
   }
 
   .today-btn {
@@ -400,12 +432,6 @@
     background: var(--primary-soft);
     color: var(--primary);
     font-size: 0.85rem;
-  }
-
-  .today-btn:disabled {
-    opacity: 1;
-    background: var(--surface-2);
-    color: var(--muted);
   }
 
   .link {
@@ -421,9 +447,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-3);
-    border-radius: var(--radius);
-    background: var(--surface-2);
   }
 
   .tray-head {
@@ -488,16 +511,11 @@
     gap: var(--space-3);
     padding: var(--space-2);
     border-radius: var(--radius);
-    border: 1px solid var(--line);
     background: var(--surface);
   }
 
   .day.past {
     background: color-mix(in srgb, var(--surface) 55%, var(--bg));
-  }
-
-  .day.today {
-    border-color: color-mix(in srgb, var(--primary) 50%, var(--line));
   }
 
   .badge {
@@ -550,13 +568,26 @@
   }
 
   .free {
-    display: grid;
-    place-items: center;
-    min-height: 44px;
-    border-radius: 12px;
-    border: 1.5px dashed var(--line);
+    padding: 0 6px;
     color: var(--muted);
     font-size: 0.85rem;
+    pointer-events: none;
+  }
+
+  .free.target {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .done-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: left;
   }
 
   /* ---- day ---- */

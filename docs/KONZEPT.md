@@ -290,6 +290,7 @@ Ohne Bestätigungspflicht geht `done` direkt auf `completed`. Jeder Statuswechse
 | Thema | Entscheidung |
 | --- | --- |
 | Gefühl | warm und familiär: weiche Formen, warmer heller Grund, Personen im Mittelpunkt |
+| Ruhe | Eine Karte zeigt nur, was man zum Entscheiden braucht: Karten ohne Rahmen, Angaben als Text statt als Pille, nichts doppelt. Ein Statuswort steht nur bei „Fällig“ und „Überfällig“, sonst reicht der Balken. Erledigtes und die Aufgaben der anderen sind eingeklappt |
 | Farben | Indigo = Aktionen, Petrol = XP (Balken), Honig = Bonus, Zustand Grün → Rot in vier Stufen. Personenfarben getrennt von Systemfarben |
 | Hell/Dunkel | beide Themen gleichwertig gestaltet. Standard: folgt dem System, Schalter „Hell · Dunkel · System“ unter Familie → Einstellungen (pro Gerät) |
 | Schrift | Bricolage Grotesque für Titel und große Zahlen, Atkinson Hyperlegible Next für Text |

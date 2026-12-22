@@ -6,14 +6,24 @@
   import type { MemberDto, TaskDto } from "$lib/generated";
   import { session } from "$lib/session.svelte";
   import { feedback } from "$lib/settings.svelte";
-  import { conditionOf, iconOf, isOn, isQueued, memberName, peopleOn, stepsDone, taskStore } from "$lib/tasks.svelte";
+  import { STATUS_LABEL, conditionOf, iconOf, isOn, isQueued, memberName, peopleOn, statusOf, stepsDone, taskStore } from "$lib/tasks.svelte";
   import AvatarStack from "$lib/ui/AvatarStack.svelte";
   import ConditionBar from "$lib/ui/ConditionBar.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import ReviewSheet from "$lib/ReviewSheet.svelte";
   import { shopping } from "$lib/shopping.svelte";
 
-  let { task, onedit }: { task: TaskDto; /** Planners: pencil to change the setup. */ onedit?: () => void } = $props();
+  let {
+    task,
+    onedit,
+    own = false,
+  }: {
+    task: TaskDto;
+    /** Planners: pencil to change the setup. */
+    onedit?: () => void;
+    /** In a list of only my tasks: my animal shows only when others are on it too. */
+    own?: boolean;
+  } = $props();
 
   let taking = $state(false);
   let taken = $state(false);
@@ -23,6 +33,7 @@
   const me = $derived(session.membership?.membership_id);
   const condition = $derived(conditionOf(task, taskStore.now));
   const room = $derived(taskStore.roomOf(task));
+  const status = $derived(statusOf(condition));
   const done = $derived(stepsDone(task));
   const hasSteps = $derived(task.steps.length > 0);
   // Shopping (M8): finished on the task page, where the cart is checked off.
@@ -59,34 +70,28 @@
   let flyText = $state("");
 </script>
 
-<article class="task" class:editable={!!onedit} class:taken class:faded class:overdue={condition >= 1} class:mine>
+<article class="task" class:editable={!!onedit} class:taken class:faded>
   <button class="hit" aria-label="Öffnen: {task.title}" onclick={open}></button>
   <div class="ic" aria-hidden="true"><Icon name={iconOf(task.icon, iconOf(room?.icon))} size={20} /></div>
   <div class="body">
     <h3>{task.title}</h3>
     <div class="meta">
-      {#if room}<span>{room.name}</span>{/if}
       {#if submitted}
         <span class="wait">{canReview ? `${memberName(task.completed_by)} ist fertig` : "wartet aufs OK"}</span>
+      {:else if task.due_at && (status === "due" || status === "over")}
+        <span class={status}>{STATUS_LABEL[status]}</span>
       {/if}
-      {#if hasSteps}<span class="steps">{done}/{task.steps.length} Schritte</span>{/if}
-      {#if list}<span class="steps">{toBuy} Artikel</span>{/if}
-      {#if task.on_call}<span class="chip oncall">auf Abruf</span>{/if}
-      {#if task.kind === "penalty"}<span class="chip aufhol">Aufholaufgabe</span>{/if}
+      {#if task.kind === "penalty"}<span>Aufholaufgabe</span>{/if}
+      {#if room}<span>{room.name}</span>{/if}
+      {#if hasSteps}<span>{done}/{task.steps.length} Schritte</span>{/if}
+      {#if list}<span>{toBuy} Artikel</span>{/if}
     </div>
     {#if task.review_note && !submitted}<p class="note">„{task.review_note}“</p>{/if}
     {#if error}<p class="err" role="alert">{error}</p>{/if}
   </div>
   <div class="right">
     <span class="xp-chip">{task.xp} XP{#if task.bounty > 0}<b class="bonus">+{task.bounty}</b>{/if}</span>
-    {#if people.length}
-      <span class="who">
-        <AvatarStack members={people as MemberDto[]} />
-        {#if mine}<small>du</small>{/if}
-      </span>
-    {:else}
-      <span class="who nobody" title="noch offen">offen</span>
-    {/if}
+    {#if people.length > 1 || (people.length && !(own && mine))}<AvatarStack members={people as MemberDto[]} />{/if}
   </div>
   {#if submitted}
     {#if canReview}
@@ -106,7 +111,7 @@
   {#if onedit}
     <button class="edit" aria-label="Einrichtung bearbeiten: {task.title}" onclick={onedit}><Icon name="edit" size={16} /></button>
   {/if}
-  <div class="cond"><ConditionBar value={condition} none={!task.due_at} /></div>
+  <div class="cond"><ConditionBar value={condition} none={!task.due_at} tag={false} /></div>
 
   {#if taken}
     <span class="fly" aria-hidden="true">{flyText}</span>
@@ -127,7 +132,7 @@
     gap: var(--space-2) var(--space-3);
     padding: var(--space-3);
     background: var(--surface);
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     transition: background 0.3s, border-color 0.3s;
   }
@@ -154,39 +159,10 @@
   /* Someone else's task: in the background of the attention */
   .task.faded {
     background: color-mix(in srgb, var(--surface) 55%, var(--bg));
-    border-style: dashed;
-  }
-
-  .task.faded .ic,
-  .task.faded .body,
-  .task.faded .right,
-  .task.faded .cond {
-    opacity: 0.55;
-    filter: saturate(0.4);
-    transition: opacity 0.2s, filter 0.2s;
-  }
-
-  .task.faded:hover .ic,
-  .task.faded:hover .body,
-  .task.faded:hover .right,
-  .task.faded:hover .cond {
-    opacity: 0.9;
-    filter: none;
   }
 
   .bonus {
-    margin-left: 5px;
-    padding-left: 5px;
-    border-left: 1px solid color-mix(in srgb, var(--xp) 35%, transparent);
-  }
-
-
-  .steps {
-    padding: 0 7px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 0.78rem;
-    font-weight: 700;
+    margin-left: 4px;
   }
 
   .err {
@@ -195,12 +171,18 @@
   }
 
   .wait {
-    padding: 0 8px;
-    border-radius: 999px;
-    background: var(--coin-soft);
     color: var(--coin);
     font-weight: 700;
-    font-size: 0.8rem;
+  }
+
+  .due,
+  .over {
+    color: var(--over);
+    font-weight: 700;
+  }
+
+  .due {
+    color: color-mix(in srgb, var(--over) 60%, var(--fg));
   }
 
   .note {
@@ -213,22 +195,15 @@
   .check.review {
     color: #fff;
     background: var(--primary);
-    border-color: var(--primary);
   }
 
   .check.waiting {
     color: var(--coin);
-    border-style: dashed;
     min-height: var(--tap);
   }
 
   .check.go {
-    color: var(--primary);
-    border-color: color-mix(in srgb, var(--primary) 40%, var(--line));
-  }
-
-  .task.overdue {
-    border-color: color-mix(in srgb, var(--over) 45%, var(--line));
+    color: var(--muted);
   }
 
   .task.taken {
@@ -255,26 +230,15 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1);
     font-size: 0.85rem;
     color: var(--muted);
   }
 
-  .chip {
-    padding: 1px 8px;
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 700;
-  }
-
-  .chip.aufhol {
-    background: var(--over-soft);
-    color: var(--over);
-  }
-
-  .chip.oncall {
-    background: var(--primary-soft);
-    color: var(--primary);
+  .meta span:not(:last-child)::after {
+    content: "·";
+    margin: 0 5px;
+    color: var(--muted);
+    font-weight: 400;
   }
 
   .right {
@@ -288,7 +252,7 @@
     width: var(--tap);
     padding: 0;
     border-radius: 50%;
-    border: 2px solid var(--line);
+    border: 0;
     background: transparent;
     color: var(--fresh);
     display: grid;
@@ -299,39 +263,16 @@
 
   /* "+": take an open task over */
   .check.take {
-    border-style: dashed;
-    border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+    background: var(--primary-soft);
     color: var(--primary);
   }
 
   .check.take:hover:not(:disabled) {
-    background: var(--primary-soft);
-    border-style: solid;
+    background: color-mix(in srgb, var(--primary) 22%, var(--surface));
   }
 
   .check.take.busy {
     opacity: 0.5;
-  }
-
-  .who {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .who small {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-
-  .who.nobody {
-    padding: 0 7px;
-    border-radius: 999px;
-    border: 1.5px dashed var(--line);
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--muted);
   }
 
   /* The pencil sits in the bottom row, next to the bar. */

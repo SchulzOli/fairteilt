@@ -184,6 +184,11 @@
       calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--space-5));
   }
 
+  /* Pages with the floating button: the last card can scroll clear of it. */
+  main:has(:global(.fab)) {
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 56px + var(--space-5) + var(--space-3));
+  }
+
   main.bare {
     padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-5));
   }

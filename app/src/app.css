@@ -138,9 +138,15 @@ select {
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
+  /* No outline: the surface alone sets a card apart. States may colour the border. */
+  border: 1px solid transparent;
   border-radius: var(--radius);
   padding: var(--space-4);
+}
+
+/* Spacing inside cards and sheets comes from their gap, not from browser margins. */
+:where(.card, .sheet) p {
+  margin: 0;
 }
 
 .muted {
@@ -167,20 +173,15 @@ select {
 
 .section-title {
   font-family: var(--font-body);
-  font-size: 0.78rem;
+  font-size: 0.95rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
-  margin: var(--space-5) 0 var(--space-3);
+  margin: var(--space-5) 0 var(--space-2);
 }
 
 .xp-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--xp-soft);
   color: var(--xp);
   font-weight: 700;
   font-size: 0.82rem;

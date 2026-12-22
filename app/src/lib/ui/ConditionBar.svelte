@@ -28,7 +28,7 @@
   <span class="track" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={width} aria-label="Zustand: {text}">
     <i style="width: {width}%"></i>
   </span>
-  {#if tag}<span class="tag"><b aria-hidden="true"></b>{text}</span>{/if}
+  {#if tag}<span class="tag">{text}</span>{/if}
 </span>
 
 <style>
@@ -42,7 +42,7 @@
   .track {
     flex: 1;
     min-width: 40px;
-    height: 8px;
+    height: 5px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--c) 14%, var(--surface-2));
     overflow: hidden;
@@ -67,27 +67,13 @@
 
   .tag {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 1px 8px 1px 6px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--c) 14%, var(--surface));
     color: color-mix(in srgb, var(--c) 75%, var(--fg));
-    font-size: 0.74rem;
-    font-weight: 800;
+    font-size: 0.8rem;
+    font-weight: 700;
     white-space: nowrap;
   }
 
-  .tag b {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--c);
-  }
-
   .none .tag {
-    background: var(--surface-2);
     color: var(--muted);
   }
 

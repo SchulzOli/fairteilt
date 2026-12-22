@@ -28,6 +28,7 @@
   const list = $derived(shopping.current);
   const planner = $derived(session.membership?.role !== "child");
   const open = $derived(list ? list.items.filter((i) => !i.checked_at) : []);
+  const sections = $derived(bySection(open));
   const cart = $derived(list ? list.items.filter((i) => i.checked_at) : []);
   const round = $derived(list?.task_id ? taskStore.tasks.find((t) => t.id === list.task_id) : undefined);
   const shopper = $derived(round?.assignee_id ? session.members.find((m) => m.membership_id === round.assignee_id) : undefined);
@@ -176,21 +177,21 @@
   </form>
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
-  {#each bySection(open) as g (g.section)}
-    <h2 class="section-title">{g.label}</h2>
-    <ul class="items">
+  {#each sections as g (g.section)}
+    {#if sections.length > 1}<h2 class="section-title">{g.label}</h2>{/if}
+    <ul class="card items">
       {#each g.items as item (item.id)}<ItemRow {item} />{/each}
     </ul>
   {/each}
 
   {#if cart.length}
     <h2 class="section-title">Im Wagen{shopper ? ` bei ${memberName(round?.assignee_id ?? null)}` : ""}</h2>
-    <ul class="items">
+    <ul class="card items">
       {#each cart as item (item.id)}<ItemRow {item} />{/each}
     </ul>
   {/if}
 
-  <p class="muted small foot">Aufschreiben gibt keine XP. XP gibt es fürs Einkaufen. Abhaken, wer nebenbei etwas mitgebracht hat: Der Artikel verschwindet von der Liste.</p>
+  <p class="muted small foot">Nebenbei etwas mitgebracht? Einfach abhaken.</p>
 {:else if shopping.loaded}
   <p class="muted">Keine Liste gefunden.</p>
 {:else}
@@ -265,7 +266,7 @@
   }
 
   .duty:has(+ .when) {
-    margin-bottom: var(--space-2);
+    margin-bottom: 0;
   }
 
   .when {
@@ -273,11 +274,9 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 40px;
-    margin-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
     padding: 0 var(--space-3);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
+    background: transparent;
     color: var(--muted);
     font-weight: 400;
     font-size: 0.9rem;
@@ -320,7 +319,7 @@
   }
 
   .add input {
-    border: 2px solid var(--primary);
+    border-color: transparent;
   }
 
   .plus {
@@ -356,11 +355,9 @@
   }
 
   .items {
-    margin: 0;
+    margin: var(--space-3) 0 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    overflow: hidden;
   }
 
   .err {

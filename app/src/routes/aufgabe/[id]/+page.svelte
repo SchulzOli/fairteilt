@@ -167,19 +167,19 @@
     </div>
     <span class="chips">
       <span class="xp-chip">{finished && !finished.submitted ? finished.xp : task.xp} XP</span>
-      {#if task.bounty > 0 && !finished}<span class="xp-chip bonus">+{task.bounty} Bonus</span>{/if}
+      {#if task.bounty > 0 && !finished}<span class="xp-chip">+{task.bounty} Bonus</span>{/if}
     </span>
     {#if !finished}
       <div class="cond">
         <ConditionBar value={condition} none={!task.due_at} />
         {#if task.due_at}<span class="muted small">fällig am {dayFmt.format(new Date(task.due_at))}</span>{/if}
       </div>
-      {#if people.length}
+      {#if people.length > 1}
         <div class="people">
           {#each people as p (p!.membership_id)}
             <span class="person"><Avatar animal={p!.animal as AnimalName} color={p!.color} size={26} />{p!.membership_id === me ? "du" : p!.display_name}</span>
           {/each}
-          {#if people.length > 1}<span class="muted small">teilen sich die XP</span>{/if}
+          <span class="muted small">teilen sich die XP</span>
         </div>
       {/if}
       {#if canPlan}
@@ -236,27 +236,26 @@
     {#if task.review_note}
       <section class="card note"><span class="muted small">Nachricht</span><p>„{task.review_note}“</p></section>
     {/if}
-    <section class="card status">
-      {#if list}
-        <button class="primary go" disabled={busy || (inCart.length === 0 && toBuy.length > 0)} onclick={complete}><Icon name="check" size={20} />Einkauf fertig</button>
-        <p class="muted small center">
-          {running ? `${inCart.length} von ${inCart.length + toBuy.length} im Wagen. Was übrig bleibt, kommt beim nächsten Mal.` : "Abhaken legt in den Wagen. XP gibt es mit „Einkauf fertig“."}
-        </p>
-      {:else if task.steps.length === 0}
-        <button class="primary go" disabled={busy} onclick={complete}><Icon name="check" size={20} />Erledigt</button>
-      {:else}
-        <p class="muted small center">{openSteps > 0 ? `Noch ${openSteps} ${openSteps === 1 ? "Schritt" : "Schritte"}: Mit dem letzten ist die Aufgabe erledigt.` : "Alle Schritte erledigt."}</p>
-      {/if}
-      {#if !mine}
-        <button class="join" disabled={busy} onclick={claim}>
-          <Icon name="plus" size={18} />{people.length ? "Mitmachen · XP werden geteilt" : "Übernehmen"}
-        </button>
-      {/if}
-      {#if mine}
-        <button class="give-back" disabled={busy} onclick={giveBack}>{people.length > 1 ? "Nicht mehr mitmachen" : "Abgeben · wieder für alle offen"}</button>
-      {/if}
-      {#if error}<p class="err" role="alert">{error}</p>{/if}
-    </section>
+    {#if list || !task.steps.length || !openSteps || !mine}
+      <section class="status">
+        {#if list}
+          <button class="primary go" disabled={busy || (inCart.length === 0 && toBuy.length > 0)} onclick={complete}><Icon name="check" size={20} />Einkauf fertig</button>
+          <p class="muted small center">
+            {running ? `${inCart.length} von ${inCart.length + toBuy.length} im Wagen. Was übrig bleibt, kommt beim nächsten Mal.` : "Abhaken legt in den Wagen. XP gibt es mit „Einkauf fertig“."}
+          </p>
+        {:else if task.steps.length === 0}
+          <button class="primary go" disabled={busy} onclick={complete}><Icon name="check" size={20} />Erledigt</button>
+        {:else if !openSteps}
+          <p class="muted small center">Alle Schritte erledigt.</p>
+        {/if}
+        {#if !mine}
+          <button class="join" disabled={busy} onclick={claim}>
+            <Icon name="plus" size={18} />{people.length ? "Mitmachen · XP werden geteilt" : "Übernehmen"}
+          </button>
+        {/if}
+      </section>
+    {/if}
+    {#if error}<p class="err" role="alert">{error}</p>{/if}
 
     {#if list}
       <section class="shop" aria-label="Einkaufsliste {list.name}">
@@ -271,7 +270,7 @@
         {/if}
         {#each bySection(toBuy) as g (g.section)}
           <h3 class="section-title">{g.label}</h3>
-          <ul class="items">
+          <ul class="card items">
             {#each g.items as item (item.id)}<ItemRow {item} mode="cart" fresh={isFresh(item.added_at, item.added_by)} />{/each}
           </ul>
         {:else}
@@ -279,7 +278,7 @@
         {/each}
         {#if inCart.length}
           <h3 class="section-title">Im Wagen</h3>
-          <ul class="items">
+          <ul class="card items">
             {#each inCart as item (item.id)}<ItemRow {item} mode="cart" />{/each}
           </ul>
         {/if}
@@ -290,7 +289,7 @@
       <section class="card">
         <div class="row between">
           <h2 class="sub">Schritte</h2>
-          <span class="muted small">{done}/{task.steps.length} · {sequential ? "der Reihe nach" : "beliebige Reihenfolge"}</span>
+          <span class="muted small">{done}/{task.steps.length}{sequential ? " · der Reihe nach" : ""}</span>
         </div>
         <ol class="steps">
           {#each task.steps as s, i (s.id)}
@@ -311,12 +310,12 @@
             </li>
           {/each}
         </ol>
-        <p class="muted small">XP gibt es, wenn der letzte Schritt erledigt ist.</p>
+        <p class="muted small">Mit dem letzten Schritt ist die Aufgabe erledigt und es gibt die XP.</p>
       </section>
     {/if}
 
     {#if canPledge}
-      <section class="card bounty">
+      <section class="bounty" class:card={pledging}>
         {#if pledging}
           <div class="row between">
             <span>XP-Bonus verschenken</span>
@@ -340,6 +339,9 @@
       </section>
     {/if}
 
+    {#if mine}
+      <button class="link" disabled={busy} onclick={giveBack}>{people.length > 1 ? "Nicht mehr mitmachen" : "Aufgabe abgeben"}</button>
+    {/if}
     {#if session.isAdmin}
       <button class="link" disabled={busy} onclick={skip}>Diese Runde überspringen</button>
     {/if}
@@ -369,9 +371,7 @@
   .shop .items {
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+    overflow: hidden;
   }
 
   .progress {
@@ -477,32 +477,16 @@
     gap: 4px;
   }
 
-  .give-back {
-    align-self: center;
-    min-height: 36px;
-    background: transparent;
-    color: var(--muted);
-    font-size: 0.85rem;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
   .when {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    min-height: 48px;
-    padding: 6px var(--space-3);
-    border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    color: var(--fg);
-    text-align: left;
-  }
-
-  .when.set {
-    background: var(--primary-soft);
+    min-height: var(--tap);
+    padding: 0;
+    background: transparent;
     color: var(--primary);
+    text-align: left;
   }
 
   .when-text {
@@ -510,11 +494,6 @@
     display: flex;
     flex-direction: column;
     line-height: 1.25;
-  }
-
-  .when.set .muted {
-    color: inherit;
-    opacity: 0.8;
   }
 
   .people {
@@ -533,18 +512,12 @@
     font-size: 0.9rem;
   }
 
-  .bonus {
-    background: var(--primary-soft);
-    color: var(--primary);
-  }
-
   .join {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: transparent;
-    border: 2px dashed color-mix(in srgb, var(--primary) 50%, var(--line));
+    background: var(--primary-soft);
     color: var(--primary);
   }
 
@@ -580,6 +553,7 @@
   }
 
   .center {
+    margin: 0;
     text-align: center;
   }
 
@@ -595,13 +569,11 @@
     list-style: none;
     margin: var(--space-2) 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
   }
 
   .steps li {
     position: relative;
+    border-bottom: 1px solid var(--line);
   }
 
   .steps button {
@@ -609,9 +581,10 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    min-height: 48px;
+    padding: 0;
     text-align: left;
-    background: var(--surface-2);
-    border: 1px solid transparent;
+    background: transparent;
     color: var(--fg);
   }
 
@@ -664,7 +637,7 @@
 
   .stars {
     position: absolute;
-    left: 26px;
+    left: 13px;
     top: 50%;
     pointer-events: none;
   }
@@ -684,8 +657,8 @@
   }
 
   @keyframes glow {
-    0% { border-color: var(--fresh); background: color-mix(in srgb, var(--fresh) 16%, var(--surface-2)); }
-    100% { border-color: transparent; background: var(--surface-2); }
+    0% { background: color-mix(in srgb, var(--fresh) 16%, transparent); }
+    100% { background: transparent; }
   }
 
   @keyframes star {
@@ -774,12 +747,10 @@
 
   .link {
     display: block;
-    margin: var(--space-4) auto 0;
+    margin: var(--space-2) auto 0;
     background: transparent;
-    border: none;
     color: var(--muted);
-    text-decoration: underline;
-    min-height: 36px;
+    font-size: 0.9rem;
   }
 
   .err {
